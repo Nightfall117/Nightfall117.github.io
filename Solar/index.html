@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/style.css">
+    <title>Leitor de PDFs</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+    <div id="FileInput">
+        <input type="file" accept=".pdf" id="pdfFile">
+        <label for="pdfFile" class="upload-button">
+            <img src="./media/image.png" alt="Carregar PDF" class="upload-img">
+            <span>Selecionar Arquivo PDF</span>
+        </label>
+    </div>
+
+    <div id="viewer">
+        <div class="dashboard-card" id="pdfViewer">
+            <!-- Cabeçalho Verde -->
+            <div class="card-header">
+                <div class="header-top">
+                    <span id="UniConsu" class="account-number">UC: --</span>
+                    <span class="badge" id="Mes">--/----</span>
+                </div>
+                
+                <div class="header-body">
+                    <div class="main-stat">
+                        <span class="stat-label">Valor Geração Própria</span>
+                        <h1 id="Charges">R$ 0,00</h1>
+                    </div>
+                    <div class="pill-badge" id="Fee">Taxa 0,00%</div>
+                </div>
+            </div>
+
+            <!-- Lista Inferior -->
+            <div class="card-list">
+                
+                <div class="list-item">
+                    <div class="item-icon">⚡</div>
+                    <div class="item-details">
+                        <span class="item-title">Geração Própria</span>
+                        <span class="item-subtitle" id="Injetado">0 kWh gerados</span>
+                    </div>
+                    <!-- Exibe o Valor da Conta -->
+                    <span class="item-value" id="BillValue">R$ 0,00</span>
+                </div>
+
+                <div class="list-item">
+                    <div class="item-icon">🌱</div>
+                    <div class="item-details">
+                        <span class="item-title">Economia Estimada</span>
+                        <span class="item-subtitle">Desconto aplicado</span>
+                    </div>
+                    <span class="item-value highlight" id="Saves">R$ 0,00</span>
+                </div>
+
+                <div class="list-item">
+                    <div class="item-icon">📊</div>
+                    <div class="item-details">
+                        <span class="item-title">Consumo Total</span>
+                        <span class="item-subtitle">Rede distribuidora</span>
+                    </div>
+                    <span class="item-value" id="KwhTotal">0 kWh</span>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="./js/script.js"></script>
+</body>
+</html>
