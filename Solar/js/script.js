@@ -8,6 +8,7 @@ const pdfViewerDiv = document.getElementById('pdfViewer');
 const UniConsDisplay = document.getElementById('UniConsu');
 const ValorContaDisplay = document.getElementById('BillValue');
 const KwhInjet = document.getElementById('Injetado');
+const PorcentagemDisplay = document.getElementById('PorcentagemInjetada');
 const Economizado = document.getElementById('Saves');
 const ValorGeracao = document.getElementById('Charges');
 const Taxa = document.getElementById('Fee');
@@ -60,9 +61,10 @@ function extrairDadosConta(textoCompleto) {
   const ucMatch = textoCompleto.match(/N\.º DA UNIDADE CONSUMIDORA\s+([\d\.\-]+)/i);
   const unidadeConsumidora = ucMatch ? ucMatch[1].trim() : 'Não encontrada';
 
-  // Preço Unitário da Energia Elétrica
-  const energiaEletricaMatch = textoCompleto.match(/Energia Elétrica\s+kWh\s+[\d\.]+\s+([\d\.\,]+)/i);
-  const precoUnitarioEnergiaEletrica = energiaEletricaMatch ? energiaEletricaMatch[1] : "0";
+  // Energia Elétrica da Concessionária (Quantidade e Preço Unitário)
+  const energiaEletricaMatch = textoCompleto.match(/Energia Elétrica\s+kWh\s+([\d\.]+)\s+([\d\.\,]+)/i);
+  const kwhEnergiaEletrica = energiaEletricaMatch ? energiaEletricaMatch[1] : "0";
+  const precoUnitarioEnergiaEletrica = energiaEletricaMatch ? energiaEletricaMatch[2] : "0";
 
   // Mês Referente
   const mesMatch = textoCompleto.match(/Referente a[^\n]*?([A-Z]{3}\/\d{4})/i) ||
@@ -104,7 +106,7 @@ function extrairDadosConta(textoCompleto) {
   const qtdSceeNum = parseFloatBR(energiaSceeIsenta.quantidade);
   const valorEconomizadoCalculado = (precoEnergiaNum * qtdSceeNum) - valorCobradoGeracao;
 
-  // 7. Quantos kWh de geração própria
+  // 7. Quantos kWh de geração própria (Injetada)
   const kwhGeracaoPropria = energiaSceeIsenta.quantidade !== "0" 
     ? energiaSceeIsenta.quantidade 
     : energiaCompensadaGDII.quantidade;
@@ -113,7 +115,12 @@ function extrairDadosConta(textoCompleto) {
   const kwhTotaisMatch = textoCompleto.match(/Energia kWh\s+\w+\s+[\d\.]+\s+[\d\.]+\s+\d+\s+([\d\.]+)/i);
   const kwhTotais = kwhTotaisMatch ? kwhTotaisMatch[1] : 'Não encontrado';
 
-  // 9. Cálculo da taxa em Porcentagem
+    // 9. Cálculo da Porcentagem entre Energia Injetada / Energia Elétrica Concessionária
+  const kwhInjetadoNum = parseFloatBR(kwhGeracaoPropria);
+  const kwhTotaisNum = parseFloatBR(kwhTotais);
+  const porcentagemInjetadaCalculada = kwhInjetadoNum !== 0 ? (kwhInjetadoNum / kwhTotaisNum) * 100 : 0;
+
+  // 10. Cálculo da taxa em Porcentagem
   const precoSceeNum = parseFloatBR(energiaSceeIsenta.precoUnitario);
   const precoGdiiNum = parseFloatBR(energiaCompensadaGDII.precoUnitario);
   const taxaCalculada = precoGdiiNum !== 0 ? (precoSceeNum / precoGdiiNum) : 0;
@@ -127,12 +134,12 @@ function extrairDadosConta(textoCompleto) {
     valorCobradoGeracao: formatarMoeda(valorCobradoGeracao),
     valorEconomizado: formatarMoeda(valorEconomizadoCalculado),
     kwhGeracaoPropria,
+    porcentagemInjetada: formatarPorcentagem(porcentagemInjetadaCalculada),
     kwhTotais,
     taxa: formatarPorcentagem(taxaCalculada)
   };
 }
-
- /*
+/*
 async function carregarPdfProvisorio() {
   try {
     const response = await fetch('./media/a.pdf');
@@ -149,10 +156,8 @@ async function carregarPdfProvisorio() {
   }
 }
 
-// Carrega automaticamente o arquivo local
 carregarPdfProvisorio();
-//*/
-
+*/
 async function extrairTextoPDF(data) {
   try {
     const pdf = await pdfjsLib.getDocument(data).promise;
@@ -167,17 +172,16 @@ async function extrairTextoPDF(data) {
 
     const dadosExtraidos = extrairDadosConta(textoCompleto);
 
-    // Mapeamento dos valores nos campos do DOM
+    // Atualização dos elementos na tela
     UniConsDisplay.textContent = `UC: ${dadosExtraidos.unidadeConsumidora}`;
     if (MesDisplay) MesDisplay.textContent = dadosExtraidos.mesReferencia;
     
-    // Valor Geração Própria vai para o cabeçalho verde
     ValorGeracao.textContent = dadosExtraidos.valorCobradoGeracao;
-    
-    // Valor da Conta vai para o item da lista (Geração Própria)
-    ValorContaDisplay.textContent = `R$ ${dadosExtraidos.valorConta}`;
+    if (ValorContaDisplay) ValorContaDisplay.textContent = `R$ ${dadosExtraidos.valorConta}`;
     
     KwhInjet.textContent = `${dadosExtraidos.kwhGeracaoPropria} kWh gerados`;
+    if (PorcentagemDisplay) PorcentagemDisplay.textContent = dadosExtraidos.porcentagemInjetada;
+    
     Economizado.textContent = dadosExtraidos.valorEconomizado;
     Taxa.textContent = `Taxa ${dadosExtraidos.taxa}`;
     
