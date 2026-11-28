@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CapiVaga — Painel do Dono do Estacionamento | CapiDevs</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 140'%3E%3Cpath d='M60 4C29.07 4 4 29.07 4 60C4 94.5 60 136 60 136C60 136 116 94.5 116 60C116 29.07 90.93 4 60 4Z' fill='%238D4925' stroke='%23592C14' stroke-width='5'/%3E%3Cpath d='M48 25C49 14 67 12 72 22' stroke='%23FD762C' stroke-width='6' stroke-linecap='round' fill='none'/%3E%3Cpath d='M16 44C24 35 45 27 65 27C83 27 93 38 93 56C93 74 79 86 58 86C46 86 43 92 43 98H27C27 84 31 74 44 71C27 71 14 63 14 52C14 48 14.8 45.8 16 44Z' fill='%23D58355'/%3E%3Ccircle cx='78' cy='50' r='16' fill='%23FD762C' stroke='%23592C14' stroke-width='4'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            midnightEspresso: '#200F07',
+            darkBrown: '#2B1D14',
+            coffeeBean: '#483C32',
+            offWhite: '#EFECE6',
+            vanillaCustard: '#FFF9EB',
+            vibrantOrange: '#FF5A1F',
+            vividOrange: '#F77331',
+            goldenOrange: '#FFA800',
+            terracotta: '#E35336',
+            chocolate: '#7B3F00',
+            lightBrown: '#C4A484'
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior de Navegação entre os HTMLs Modulares -->
+  <header class="sticky top-0 z-50 bg-midnightEspresso/95 backdrop-blur-md border-b border-coffeeBean/70 px-4 py-2">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <a href="index.html" class="flex items-center gap-2">
+        <span class="text-sm font-black text-offWhite">🦫 CapiVaga</span>
+        <span class="text-[11px] text-lightBrown">• Gestão do Estacionamento</span>
+      </a>
+
+      <nav class="flex items-center gap-1 bg-darkBrown p-1 rounded-xl border border-coffeeBean">
+        <a href="index.html" class="px-3 py-1 rounded-lg text-[11px] font-bold text-lightBrown hover:text-offWhite">
+          🔐 1. index.html
+        </a>
+        <a href="motorista.html" class="px-3 py-1 rounded-lg text-[11px] font-bold text-lightBrown hover:text-offWhite">
+          🚗 2. motorista.html
+        </a>
+        <a href="dono.html" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-vibrantOrange text-white shadow">
+          🏢 3. dono.html
+        </a>
+      </nav>
+
+      <button onclick="resetDemoState()" class="text-[11px] font-bold text-goldenOrange hover:underline">
+        ↻ Resetar Dados
+      </button>
+    </div>
+  </header>
+
+  <!-- Container Principal do Painel do Dono -->
+  <main id="donoContainer" class="flex-1 bg-offWhite text-midnightEspresso p-4 sm:p-6"></main>
+
+  <!-- Modal de Confirmações (Fluxo EX01) -->
+  <div id="actionModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div onclick="closeActionModal()" class="absolute inset-0 bg-black/75 backdrop-blur-xs"></div>
+    <div id="actionModalCard" class="relative w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-fade-up"></div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="fixed bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Scripts Separados -->
+  <script src="js/state.js"></script>
+  <script src="js/dono.js"></script>
+</body>
+</html>

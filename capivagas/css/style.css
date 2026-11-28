@@ -1,0 +1,97 @@
+/* ==========================================================================
+CAPIVAGA — DESIGN SYSTEM & ESTILOS GLOBAIS (CAPIDEVS)
+Paleta: Midnight Espresso (#200F07), Coffee Bean (#483C32),
+Off White (#EFECE6), Vanilla Custard (#FFF9EB), Vibrant Orange (#FF5A1F)
+========================================================================== */
+
+:root {
+--midnight-espresso: #200F07;
+--dark-brown: #2B1D14;
+--coffee-bean: #483C32;
+--off-white: #EFECE6;
+--vanilla-custard: #FFF9EB;
+--sand: #C2B280;
+--vibrant-orange: #FF5A1F;
+--vivid-orange: #F77331;
+--golden-orange: #FFA800;
+--caramel: #B68E17;
+--terracotta: #E35336;
+--chocolate: #7B3F00;
+--light-brown: #C4A484;
+}
+
+body {
+font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+background-color: #160A04;
+color: var(--off-white);
+margin: 0;
+}
+
+/* Scrollbar customizada */
+::-webkit-scrollbar {
+width: 5px;
+height: 5px;
+}
+
+::-webkit-scrollbar-track {
+background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+background: var(--coffee-bean);
+border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+background: var(--vibrant-orange);
+}
+
+/* Animações */
+@keyframes fadeSlideUp {
+from {
+opacity: 0;
+transform: translateY(14px);
+}
+to {
+opacity: 1;
+transform: translateY(0);
+}
+}
+
+.animate-fade-up {
+animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pulseBeacon {
+0% {
+transform: scale(0.95);
+opacity: 0.85;
+}
+70% {
+transform: scale(1.45);
+opacity: 0;
+}
+100% {
+transform: scale(1.45);
+opacity: 0;
+}
+}
+
+.beacon-pulse::after {
+content: '';
+position: absolute;
+inset: -4px;
+border-radius: 9999px;
+background-color: var(--vibrant-orange);
+animation: pulseBeacon 2s infinite;
+z-index: -1;
+}
+
+/* Malha viária dark estilo Uber com paleta Coffee Bean / Midnight Espresso */
+.uber-dark-map {
+background-color: var(--dark-brown);
+background-image:
+linear-gradient(to right, rgba(72, 60, 50, 0.35) 1px, transparent 1px),
+linear-gradient(to bottom, rgba(72, 60, 50, 0.35) 1px, transparent 1px);
+background-size: 32px 32px;
+}
