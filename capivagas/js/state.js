@@ -1,37 +1,13 @@
 /* ==========================================================================
-   CAPIVAGA — ESTADO COMPARTILHADO (LOCALSTORAGE) E UTILITÁRIOS GLOBAIS
-   Sincroniza automaticamente dados entre index.html, motorista.html e dono.html
+   CAPIVAGA — ESTADO COMPARTILHADO ENTRE AS PÁGINAS (localStorage)
    ========================================================================== */
 
-const STORAGE_KEY = 'capivaga_app_state_v1';
-
-const DEFAULT_STATE = {
-  useMobileFrame: true,
-
-  // Estado da Página 1 (Login / Cadastro)
-  authTab: 'LOGIN',
-  authRole: 'MOTORISTA',
-
-  // Estado da Página 2 (Motorista - Estilo Uber)
-  driverScreen: 'HOME',
-  driverTopTab: 'ESTACIONAR',
-  driverBottomTab: 'INICIO',
-  currentGpsAddress: 'Av. Coronel Prates, 340',
-  currentGpsDistrict: 'Centro, Montes Claros - MG',
-  currentGpsCoords: 'GPS Ativo • Precisão 8m',
-  destinationName: 'Rua Doutor Santos, 245',
-  destinationSub: 'Centro, Montes Claros - MG',
-  durationHours: 2,
-  startTime: '14:00',
-  selectedParkingId: 'est_01',
-  selectedSpotId: 'v_04',
-  paymentMethod: 'PIX',
-
-  // Estado da Página 3 (Dono do Estacionamento)
+const DEFAULT_CAPIVAGA_STATE = {
+  authTab: 'LOGIN',       // 'LOGIN' | 'REGISTER'
+  authRole: 'MOTORISTA',  // 'MOTORISTA' | 'DONO'
   ownerParkingId: 'est_01',
   ownerSubTab: 'PATIO',
 
-  // Usuários autenticados
   motoristaUser: {
     id: 'usr_mot_01',
     nome: 'Carlos Eduardo Mendes',
@@ -51,7 +27,6 @@ const DEFAULT_STATE = {
     lgpd: true
   },
 
-  // Estacionamentos em Montes Claros - MG
   estacionamentos: [
     {
       id: 'est_01',
@@ -145,7 +120,6 @@ const DEFAULT_STATE = {
 
   checkoutHold: null,
 
-  // Reserva Ativa Inicial (UC-04 / RF-008)
   activeReservation: {
     id: 'res_ativa_demo',
     codigoComprovante: 'CPV-20261128-5104',
@@ -168,7 +142,6 @@ const DEFAULT_STATE = {
     status: 'CONFIRMADA'
   },
 
-  // Histórico e Reservas Recebidas (UC-05 & UC-08)
   reservas: [
     {
       id: 'res_01',
@@ -200,7 +173,6 @@ const DEFAULT_STATE = {
     }
   ],
 
-  // Caixa de Entrada / Notificações Push (RF-009)
   notifications: [
     {
       id: 'n_01',
@@ -219,73 +191,29 @@ const DEFAULT_STATE = {
   ]
 };
 
-// Carrega o estado do localStorage ou inicializa com padrão
-let state = loadState();
-
 function loadState() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(saved) };
+    const raw = localStorage.getItem('capivaga_demo_state_v1');
+    if (raw) {
+      return JSON.parse(raw);
     }
-  } catch (e) {
-    console.warn('Falha ao ler localStorage:', e);
-  }
-  return structuredClone(DEFAULT_STATE);
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_CAPIVAGA_STATE));
 }
+
+let state = loadState();
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (e) {
-    console.warn('Falha ao salvar localStorage:', e);
-  }
+    localStorage.setItem('capivaga_demo_state_v1', JSON.stringify(state));
+  } catch (e) {}
 }
 
 function resetDemoState() {
-  localStorage.removeItem(STORAGE_KEY);
-  state = structuredClone(DEFAULT_STATE);
-  saveState();
-  if (typeof renderCurrentView === 'function') renderCurrentView();
-  showToast('Dados de demonstração restaurados!', 'info');
+  localStorage.removeItem('capivaga_demo_state_v1');
+  location.reload();
 }
 
-// Sincroniza alterações em tempo real caso duas abas (Motorista e Dono) estejam abertas
-window.addEventListener('storage', (event) => {
-  if (event.key === STORAGE_KEY && event.newValue) {
-    state = JSON.parse(event.newValue);
-    if (typeof renderCurrentView === 'function') renderCurrentView();
-  }
-});
-
-/* ==========================================================================
-   SVG OFICIAL DA MARCA CAPIVAGA (CAPIVARA COM FONE LARANJA NO PIN MARROM)
-   ========================================================================== */
-function getCapiVagaLogoSVG(sizeClass = 'w-12 h-12') {
-  return `
-    <svg class="${sizeClass} drop-shadow-md shrink-0" viewBox="0 0 120 140" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logotipo Oficial CapiVaga">
-      <path d="M60 4C29.07 4 4 29.07 4 60C4 94.5 60 136 60 136C60 136 116 94.5 116 60C116 29.07 90.93 4 60 4Z" fill="#8D4925" stroke="#592C14" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M89 35C99 45 103 61 95 79C88 94 73 111 60 124C79 107 109 82 109 60C109 47 101 38 89 35Z" fill="#6F3719" opacity="0.55"/>
-      <path d="M47 26C48 13 69 11 75 23" stroke="#592C14" stroke-width="11" stroke-linecap="round"/>
-      <path d="M47 26C48 13 69 11 75 23" stroke="#FD762C" stroke-width="6.5" stroke-linecap="round"/>
-      <path d="M61 25C62 19 69 19 70 25" fill="#A6593B" stroke="#592C14" stroke-width="3.5" stroke-linecap="round"/>
-      <path d="M16 44C24 35 45 27 65 27C83 27 93 38 93 56C93 74 79 86 58 86C46 86 43 92 43 98H27C27 84 31 74 44 71C27 71 14 63 14 52C14 48 14.8 45.8 16 44Z" fill="#D58355"/>
-      <path d="M16 44C14.5 47 14 51 14 55C14 64 21 70 30 70C31 62 30 48 25 41C21 41 17.8 42 16 44Z" fill="#8B5A3C"/>
-      <path d="M21 41C32 34 48 29 63 29" stroke="#F8D5B8" stroke-width="3" stroke-linecap="round"/>
-      <path d="M16 46C15 50 15 55 16.5 60" stroke="#F8D5B8" stroke-width="2.5" stroke-linecap="round"/>
-      <ellipse cx="20.5" cy="49.5" rx="2.6" ry="1.8" transform="rotate(-22 20.5 49.5)" fill="#482412"/>
-      <path d="M15 57C18 65 25 69 34 70C41 70.5 48 70.5 54 70" stroke="#592C14" stroke-width="3.5" stroke-linecap="round"/>
-      <path d="M44 72C36 76 34 83 35 91" stroke="#592C14" stroke-width="3.5" stroke-linecap="round"/>
-      <ellipse cx="53" cy="42" rx="4.5" ry="2.6" transform="rotate(-12 53 42)" fill="#482412"/>
-      <circle cx="78" cy="50" r="16" fill="#FD762C" stroke="#592C14" stroke-width="4.5"/>
-      <circle cx="75" cy="46" r="5" fill="#FFA066" opacity="0.55"/>
-    </svg>
-  `;
-}
-
-/* ==========================================================================
-   FORMATAÇÃO, MODAIS, CAIXA DE ENTRADA E TOASTS
-   ========================================================================== */
 function formatMMSS(sec) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -309,53 +237,41 @@ function getSpotIcon(tipo) {
   return map[tipo] || '🚗';
 }
 
+function getCapiVagaLogoSVG(sizeClass = 'w-12 h-12') {
+  return `
+    <img src="img/LogoVagas.png" alt="Logo CapiVaga" class="${sizeClass} object-contain drop-shadow-md shrink-0" />
+  `;
+}
+
 function addPushNotification(titulo, mensagem) {
-  state.notifications.unshift({
-    id: `n_${Date.now()}`,
-    titulo,
-    mensagem,
-    hora: 'Agora',
-    lida: false
-  });
+  state.notifications.unshift({ id: `n_${Date.now()}`, titulo, mensagem, hora: 'Agora', lida: false });
   saveState();
-  renderInboxList();
 }
 
 function openInboxModal() {
-  renderInboxList();
-  const modal = document.getElementById('inboxModal');
-  if (modal) modal.classList.remove('hidden');
-}
-
-function closeInboxModal() {
-  const modal = document.getElementById('inboxModal');
-  if (modal) modal.classList.add('hidden');
-  if (typeof renderCurrentView === 'function') renderCurrentView();
-}
-
-function renderInboxList() {
   const list = document.getElementById('inboxList');
-  if (!list) return;
-  list.innerHTML = state.notifications.map(n => `
-    <div class="p-3.5 rounded-2xl border ${n.lida ? 'bg-darkBrown/50 border-coffeeBean/40' : 'bg-darkBrown border-vibrantOrange shadow'}">
-      <div class="flex items-center justify-between gap-2 mb-1">
-        <span class="text-xs font-extrabold text-offWhite">${n.titulo}</span>
-        <span class="text-[10px] text-lightBrown">${n.hora}</span>
+  if (list) {
+    list.innerHTML = state.notifications.map(n => `
+      <div class="p-3.5 rounded-2xl border ${n.lida ? 'bg-darkBrown/50 border-coffeeBean/40' : 'bg-darkBrown border-vibrantOrange shadow'}">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="text-xs font-extrabold text-offWhite">${n.titulo}</span>
+          <span class="text-[10px] text-lightBrown">${n.hora}</span>
+        </div>
+        <p class="text-[11px] text-offWhite/85 leading-snug">${n.mensagem}</p>
       </div>
-      <p class="text-[11px] text-offWhite/85 leading-snug">${n.mensagem}</p>
-    </div>
-  `).join('');
+    `).join('');
+  }
+  document.getElementById('inboxModal')?.classList.remove('hidden');
 }
 
 function markAllRead() {
   state.notifications.forEach(n => n.lida = true);
   saveState();
-  renderInboxList();
+  openInboxModal();
 }
 
 function closeActionModal() {
-  const modal = document.getElementById('actionModal');
-  if (modal) modal.classList.add('hidden');
+  document.getElementById('actionModal')?.classList.add('hidden');
 }
 
 function showToast(msg, type = 'info') {
@@ -371,9 +287,25 @@ function showToast(msg, type = 'info') {
   el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl border-l-4 text-xs font-bold animate-fade-up ${cls[type] || cls.info}`;
   el.textContent = msg;
   stack.appendChild(el);
-  setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transition = 'opacity 0.25s ease';
-    setTimeout(() => el.remove(), 250);
-  }, 3400);
+  setTimeout(() => el.remove(), 3400);
 }
+
+/* ==========================================================================
+   CONTROLE DE VISIBILIDADE DO CABEÇALHO DE NAVEGAÇÃO
+   ========================================================================== */
+function applyHeaderVisibility() {
+  const isHidden = localStorage.getItem('capivaga_hide_header') === 'true';
+  const header = document.getElementById('prototypeHeader');
+  const showBtn = document.getElementById('showHeaderFloatingBtn');
+
+  if (header) header.classList.toggle('hidden', isHidden);
+  if (showBtn) showBtn.classList.toggle('hidden', !isHidden);
+}
+
+function togglePrototypeHeader() {
+  const isCurrentlyHidden = localStorage.getItem('capivaga_hide_header') === 'true';
+  localStorage.setItem('capivaga_hide_header', String(!isCurrentlyHidden));
+  applyHeaderVisibility();
+}
+
+window.addEventListener('DOMContentLoaded', applyHeaderVisibility);

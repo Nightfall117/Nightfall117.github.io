@@ -1,29 +1,28 @@
 /* ==========================================================================
-   CAPIVAGA — PÁGINA 2: MOTORISTA (ESTILO UBER + LOCALIZAÇÃO + TIMER ATIVO)
-   Contempla UC-02, UC-03, UC-04, UC-05, RN-001, RN-002, RN-005 e RN-006
+   LÓGICA DA PÁGINA DO MOTORISTA (motorista.html) — PROPORÇÕES ORIGINAIS
    ========================================================================== */
 
-/* Timers em Tempo Real */
-setInterval(() => {
-  let changed = false;
+let driverScreen = 'HOME';       // 'HOME' | 'MAP_SHEET'
+let driverTopTab = 'ESTACIONAR'; // 'ESTACIONAR' | 'AGENDAR' | 'FAVORITOS'
+let driverBottomTab = 'INICIO';  // 'INICIO' | 'VAGAS' | 'ATIVIDADE' | 'CONTA'
+let destinationName = 'Rua Doutor Santos, 245';
+let destinationSub = 'Centro, Montes Claros - MG';
+let durationHours = 2;
+let startTime = '14:00';
+let selectedParkingId = 'est_01';
+let selectedSpotId = 'v_04';
+let paymentMethod = 'PIX';
 
-  // 1. Timer de Bloqueio Temporário de 5 min no Checkout (RN-002)
+setInterval(() => {
   if (state.checkoutHold && state.checkoutHold.secondsLeft > 0) {
     state.checkoutHold.secondsLeft -= 1;
-    changed = true;
     const holdEl = document.getElementById('holdTimerDisplay');
     if (holdEl) holdEl.textContent = formatMMSS(state.checkoutHold.secondsLeft);
-
-    if (state.checkoutHold.secondsLeft === 0) {
-      expireCheckoutHold();
-    }
+    if (state.checkoutHold.secondsLeft === 0) expireCheckoutHold();
   }
 
-  // 2. Timer da Reserva Ativa (UC-04 / RF-008 / RF-009 / RN-006)
   if (state.activeReservation && state.activeReservation.status === 'CONFIRMADA') {
     const res = state.activeReservation;
-    changed = true;
-
     if (!res.inTolerance) {
       if (res.remainingSeconds > 0) {
         res.remainingSeconds -= 1;
@@ -41,7 +40,7 @@ setInterval(() => {
           '⏳ Tempo encerrado: Tolerância de 5 min iniciada',
           `Você entrou na tolerância gratuita de 5 minutos (RN-006) para liberar a vaga ${res.vagaCodigo}.`
         );
-        renderCurrentView();
+        renderMotoristaPage();
       }
     } else {
       if (res.toleranceSeconds > 0) {
@@ -54,69 +53,48 @@ setInterval(() => {
     }
     updateLiveTimerDOM();
   }
-
-  if (changed) saveState();
 }, 1000);
 
 function updateLiveTimerDOM() {
   const res = state.activeReservation;
   if (!res) return;
-
-  const clockText = !res.inTolerance
+  const clockMMSS = !res.inTolerance
+    ? formatMMSS(res.remainingSeconds)
+    : (res.toleranceSeconds > 0 ? formatMMSS(res.toleranceSeconds) : `+${formatMMSS(res.overtimeSeconds)}`);
+  const clockHHMMSS = !res.inTolerance
     ? formatHHMMSS(res.remainingSeconds)
     : (res.toleranceSeconds > 0 ? formatMMSS(res.toleranceSeconds) : `+${formatMMSS(res.overtimeSeconds)}`);
 
   const el1 = document.getElementById('liveClockActivity');
-  const el2 = document.getElementById('liveClockHomeCard');
+  const el2 = document.getElementById('liveClockHomePill');
   const elExtra = document.getElementById('liveOvertimeFee');
-  const elProgress = document.getElementById('liveHomeProgressBar');
-
-  if (el1) el1.textContent = clockText;
-  if (el2) el2.textContent = clockText;
+  if (el1) el1.textContent = clockHHMMSS;
+  if (el2) el2.textContent = clockMMSS;
   if (elExtra) elExtra.textContent = `R$ ${res.taxaAdicional.toFixed(2).replace('.', ',')}`;
-
-  if (elProgress && !res.inTolerance && res.totalSeconds > 0) {
-    const pct = Math.max(0, Math.min(100, (res.remainingSeconds / res.totalSeconds) * 100));
-    elProgress.style.width = `${pct}%`;
-  }
 }
 
-function toggleMobileFrame() {
-  state.useMobileFrame = !state.useMobileFrame;
-  saveState();
-  const frameBtn = document.getElementById('btnToggleFrame');
-  if (frameBtn) {
-    frameBtn.textContent = state.useMobileFrame ? '📱 Moldura App Mobile' : '🖥️ Tela Cheia Web';
-  }
-  renderCurrentView();
-}
-
-function renderCurrentView() {
+function renderMotoristaPage() {
   const container = document.getElementById('motoristaContainer');
   if (!container) return;
 
-  const frameClasses = state.useMobileFrame
-    ? 'w-full max-w-[540px] mx-auto my-2 sm:my-4 rounded-[36px] border-[6px] border-coffeeBean shadow-2xl overflow-hidden min-h-[820px]'
-    : 'w-full max-w-4xl mx-auto my-2 rounded-3xl border border-coffeeBean shadow-2xl overflow-hidden min-h-[820px]';
-
   let innerScreen = '';
-  if (state.driverBottomTab === 'ATIVIDADE') {
-    innerScreen = renderUberDriverActivity();
-  } else if (state.driverBottomTab === 'CONTA') {
-    innerScreen = renderUberDriverAccount();
-  } else if (state.driverScreen === 'MAP_SHEET' || state.driverBottomTab === 'VAGAS') {
-    innerScreen = renderUberDriverMapBottomSheet();
+  if (driverBottomTab === 'ATIVIDADE') {
+    innerScreen = renderDriverActivity();
+  } else if (driverBottomTab === 'CONTA') {
+    innerScreen = renderDriverAccount();
+  } else if (driverScreen === 'MAP_SHEET' || driverBottomTab === 'VAGAS') {
+    innerScreen = renderDriverMapBottomSheet();
   } else {
-    innerScreen = renderUberDriverHome();
+    innerScreen = renderDriverHome();
   }
 
   container.innerHTML = `
-    <div class="${frameClasses} bg-midnightEspresso text-offWhite flex flex-col relative">
+    <div class="w-full max-w-[540px] h-[1100px] mx-auto my-2 sm:my-4 rounded-[36px] border-[6px] border-coffeeBean shadow-2xl overflow-hidden bg-midnightEspresso text-offWhite flex flex-col relative">
       <div class="flex-1 flex flex-col overflow-y-auto pb-24">
         ${innerScreen}
       </div>
 
-      <!-- Barra de Navegação Inferior Fixa Estilo Pílula Flutuante do Uber -->
+      <!-- Barra de Navegação Inferior Fixa Estilo Pílula Flutuante -->
       <div class="absolute bottom-3 left-3 right-3 z-30">
         <nav class="bg-darkBrown/95 backdrop-blur-md border border-coffeeBean/80 rounded-full px-2 py-1.5 shadow-2xl flex items-center justify-around">
           ${[
@@ -125,7 +103,7 @@ function renderCurrentView() {
             { id: 'ATIVIDADE', label: 'Atividade', icon: '🧾', badge: state.activeReservation ? '1' : null },
             { id: 'CONTA', label: 'Conta', icon: '👤' }
           ].map(item => {
-            const active = state.driverBottomTab === item.id;
+            const active = driverBottomTab === item.id;
             return `
               <button onclick="switchDriverBottomTab('${item.id}')"
                 class="relative flex-1 py-2 px-2 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
@@ -143,31 +121,20 @@ function renderCurrentView() {
   `;
 }
 
-/* --------------------------------------------------------------------------
-   SUBTELA UBER 1: HOME DO MOTORISTA (LOCALIZAÇÃO EM DESTAQUE + TIMER + PREFERIDOS)
-   -------------------------------------------------------------------------- */
-function renderUberDriverHome() {
+function renderDriverHome() {
   const unreadCount = state.notifications.filter(n => !n.lida).length;
-  const totalFreeNearby = state.estacionamentos.reduce(
-    (acc, est) => acc + est.vagas.filter(v => v.status === 'LIVRE').length,
-    0
-  );
-  const res = state.activeReservation;
-  const progressPct = res && !res.inTolerance && res.totalSeconds > 0
-    ? Math.max(0, Math.min(100, (res.remainingSeconds / res.totalSeconds) * 100))
-    : 0;
 
   return `
-    <div class="p-4 space-y-4 animate-fade-up">
-      <!-- Topo: Status GPS + Caixa de entrada -->
+    <div class="p-4 space-y-5 animate-fade-up">
+      <!-- Topo: Localização atual + Caixa de entrada -->
       <div class="flex items-center justify-between pt-1">
-        <div class="flex items-center gap-2">
-          <span class="relative flex h-3 w-3">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+        <button onclick="openUberMapSheet('Rua Doutor Santos, 245', 'Centro, Montes Claros - MG')"
+          class="flex items-center gap-2 text-left group">
+          <span class="w-2.5 h-2.5 rounded-full bg-vibrantOrange ring-4 ring-vibrantOrange/20"></span>
+          <span class="text-xs font-bold text-offWhite group-hover:text-goldenOrange transition-colors">
+            Centro, Montes Claros - MG <span class="text-lightBrown">▾</span>
           </span>
-          <span class="text-[11px] font-bold text-emerald-400">${state.currentGpsCoords}</span>
-        </div>
+        </button>
 
         <button onclick="openInboxModal()"
           class="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-darkBrown hover:bg-coffeeBean border border-coffeeBean text-xs font-bold text-offWhite transition-all">
@@ -184,7 +151,7 @@ function renderUberDriverHome() {
           { id: 'AGENDAR', label: 'Agendar', icon: '📅' },
           { id: 'FAVORITOS', label: 'Favoritos', icon: '⭐' }
         ].map(tab => {
-          const isAct = state.driverTopTab === tab.id;
+          const isAct = driverTopTab === tab.id;
           return `
             <button onclick="setDriverTopTab('${tab.id}')"
               class="pb-2.5 px-3 flex items-center gap-2 text-xs font-extrabold border-b-[3px] transition-all ${
@@ -197,100 +164,27 @@ function renderUberDriverHome() {
         }).join('')}
       </div>
 
-      <!-- 1. CARD HERO DE LOCALIZAÇÃO ATUAL DO MOTORISTA -->
-      <div class="rounded-3xl bg-darkBrown border border-coffeeBean/90 overflow-hidden shadow-xl">
-        <div onclick="openUberMapSheet(state.currentGpsAddress, state.currentGpsDistrict, 'est_01')"
-          class="cursor-pointer relative h-32 uber-dark-map border-b border-coffeeBean/70 overflow-hidden group">
-          <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 400 140" preserveAspectRatio="none">
-            <path d="M0 40 L400 85" stroke="#483C32" stroke-width="5" opacity="0.55"/>
-            <path d="M120 0 L150 140" stroke="#483C32" stroke-width="5" opacity="0.55"/>
-            <path d="M275 0 L255 140" stroke="#483C32" stroke-width="5" opacity="0.55"/>
-            <circle cx="200" cy="70" r="46" fill="#FF5A1F" fill-opacity="0.12" stroke="#FF5A1F" stroke-opacity="0.45" stroke-dasharray="4 4"/>
-          </svg>
-
-          <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
-            <div class="px-2.5 py-0.5 rounded-full bg-midnightEspresso/95 text-offWhite text-[10px] font-extrabold border border-coffeeBean shadow mb-1 whitespace-nowrap">
-              Você está aqui
-            </div>
-            <div class="relative w-5 h-5 rounded-full bg-vibrantOrange border-2 border-offWhite shadow-lg beacon-pulse"></div>
-          </div>
-
-          <div class="absolute top-2.5 left-3 flex items-center gap-1.5 bg-midnightEspresso/90 px-2.5 py-1 rounded-xl border border-coffeeBean text-[10px] font-extrabold text-offWhite">
-            ${getCapiVagaLogoSVG('w-4 h-4')}
-            <span>${totalFreeNearby} vagas livres por perto</span>
-          </div>
-
-          <button type="button" onclick="event.stopPropagation(); openChangeCurrentLocationModal();"
-            class="absolute top-2.5 right-3 bg-midnightEspresso/90 hover:bg-vibrantOrange px-2.5 py-1 rounded-xl border border-coffeeBean text-[10px] font-bold text-offWhite transition-colors">
-            Alterar local ▾
-          </button>
-        </div>
-
-        <div class="p-3.5 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-goldenOrange block">📍 Sua Localização Atual</span>
-            <h2 class="text-sm font-black text-offWhite truncate mt-0.5">${state.currentGpsAddress}</h2>
-            <p class="text-[11px] text-lightBrown truncate">${state.currentGpsDistrict}</p>
-          </div>
-          <button onclick="openUberMapSheet(state.currentGpsAddress, state.currentGpsDistrict, 'est_01')"
-            class="px-3.5 py-2.5 rounded-2xl bg-vibrantOrange hover:bg-vividOrange text-white text-xs font-extrabold shrink-0 shadow transition-all">
-            Buscar vagas aqui →
-          </button>
-        </div>
-      </div>
-
-      <!-- 2. WIDGET DE TIMER DE RESERVA ATIVA (EXIBIDO SE HOUVER VAGA RESERVADA) -->
-      ${res ? `
-        <div class="rounded-3xl p-4 bg-gradient-to-br from-coffeeBean via-darkBrown to-midnightEspresso border-2 ${res.inTolerance ? 'border-goldenOrange' : 'border-vibrantOrange'} shadow-xl space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full ${res.inTolerance ? 'bg-goldenOrange text-midnightEspresso' : 'bg-vibrantOrange text-white'} text-[10px] font-black uppercase tracking-wide">
-                ${res.inTolerance ? '⏳ Tolerância (RN-006)' : '⏱️ Vaga Reservada Ativa'}
-              </span>
-              <span class="font-mono text-[11px] font-bold text-lightBrown">${res.codigoComprovante}</span>
-            </div>
-            <span class="text-[11px] font-extrabold text-goldenOrange">Vaga ${res.vagaCodigo}</span>
-          </div>
-
-          <div class="flex items-center justify-between gap-3 bg-midnightEspresso/85 p-3.5 rounded-2xl border border-white/10">
-            <div class="min-w-0">
-              <span class="text-[10px] text-lightBrown block">
-                ${!res.inTolerance ? 'Tempo restante para encerrar:' : (res.toleranceSeconds > 0 ? 'Tolerância gratuita (5 min):' : 'Tempo excedido:')}
-              </span>
-              <span id="liveClockHomeCard" class="text-2xl sm:text-3xl font-mono font-black ${res.remainingSeconds <= 600 || res.inTolerance ? 'text-goldenOrange' : 'text-vibrantOrange'} tracking-tight">
-                ${!res.inTolerance ? formatHHMMSS(res.remainingSeconds) : (res.toleranceSeconds > 0 ? formatMMSS(res.toleranceSeconds) : `+${formatMMSS(res.overtimeSeconds)}`)}
-              </span>
-              <p class="text-[11px] text-offWhite/90 font-semibold truncate mt-0.5">
-                ${res.estacionamentoNome} • Placa ${res.placa}
-              </p>
-            </div>
-
-            <div class="flex flex-col gap-1.5 shrink-0">
-              <button onclick="switchDriverBottomTab('ATIVIDADE')"
-                class="px-3 py-1.5 rounded-xl bg-offWhite hover:bg-white text-midnightEspresso text-[11px] font-extrabold text-center shadow">
-                Comprovante
-              </button>
-              <button onclick="subtract10MinutesFromTimer()"
-                class="px-3 py-1 rounded-xl bg-darkBrown hover:bg-coffeeBean border border-coffeeBean text-[10px] font-bold text-goldenOrange">
-                Simular -10m
-              </button>
-              <button onclick="openCancelOrFinishChoiceModal()"
-                class="px-3 py-1 rounded-xl bg-terracotta/25 hover:bg-terracotta/40 border border-terracotta/50 text-[10px] font-bold text-red-200">
-                Encerrar / Cancelar
-              </button>
+      <!-- Pílula Laranja de Reserva Ativa -->
+      ${state.activeReservation ? `
+        <div onclick="switchDriverBottomTab('ATIVIDADE')"
+          class="cursor-pointer p-3.5 rounded-2xl bg-gradient-to-r from-vibrantOrange to-vividOrange text-white shadow-lg flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">⏱️</span>
+            <div>
+              <p class="text-xs font-black">Reserva Ativa • Vaga ${state.activeReservation.vagaCodigo}</p>
+              <p class="text-[11px] text-white/90">${state.activeReservation.estacionamentoNome}</p>
             </div>
           </div>
-
-          <div class="w-full h-1.5 rounded-full bg-midnightEspresso overflow-hidden">
-            <div id="liveHomeProgressBar" class="h-full bg-vibrantOrange transition-all duration-500" style="width: ${progressPct}%;"></div>
-          </div>
+          <span id="liveClockHomePill" class="font-mono font-black text-sm bg-midnightEspresso/40 px-2.5 py-1 rounded-xl">
+            ${formatMMSS(state.activeReservation.remainingSeconds)}
+          </span>
         </div>
       ` : ''}
 
-      <!-- 3. BARRA DE BUSCA DE DESTINO + SELETOR DE HORÁRIO -->
+      <!-- Barra de Busca Grande Arredondada + Pílula Duração -->
       <div class="bg-darkBrown border border-coffeeBean rounded-full p-2 pl-4 flex items-center justify-between gap-2 shadow-inner">
         <button onclick="openUberMapSheet('Rua Doutor Santos, 245', 'Centro, Montes Claros - MG')"
-          class="flex-1 flex items-center gap-3 text-left min-w-0">
+          class="flex-1 flex items-center gap-3 text-left">
           <span class="text-base text-offWhite">🔍</span>
           <span class="text-sm font-extrabold text-offWhite/90 truncate">Para onde vai estacionar?</span>
         </button>
@@ -298,14 +192,52 @@ function renderUberDriverHome() {
         <button onclick="openDurationPickerModal()"
           class="px-3.5 py-2 rounded-full bg-coffeeBean hover:bg-coffeeBean/80 text-offWhite text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all">
           <span>📅</span>
-          <span>${state.durationHours}h • ${state.startTime}</span>
+          <span>${durationHours}h • ${startTime}</span>
         </button>
       </div>
 
-      <!-- 4. ATALHOS "PARA VOCÊ >" -->
-      <div class="space-y-2.5">
+      <!-- Lista de Destinos Recentes/Favoritos -->
+      <div class="bg-darkBrown/80 rounded-2xl border border-coffeeBean/60 divide-y divide-coffeeBean/50 overflow-hidden">
+        ${[
+          {
+            icon: '★',
+            title: 'Unimontes — CCET',
+            sub: 'Av. Prof. Rui Braga, Vila Mauriceia, Montes Claros - MG',
+            estId: 'est_04'
+          },
+          {
+            icon: '★',
+            title: 'Hospital Universitário Clemente de Faria (HU)',
+            sub: 'Av. Cula Mangabeira, Montes Claros - MG',
+            estId: 'est_02'
+          },
+          {
+            icon: '🕒',
+            title: 'Rua Doutor Santos, 245',
+            sub: 'Centro, Montes Claros - MG — CapiPark Centro',
+            estId: 'est_01'
+          }
+        ].map(dest => `
+          <button onclick="openUberMapSheet('${dest.title}', '${dest.sub}', '${dest.estId}')"
+            class="w-full p-3.5 hover:bg-coffeeBean/40 flex items-center justify-between gap-3 text-left transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-coffeeBean flex items-center justify-center text-xs text-offWhite shrink-0">
+                ${dest.icon}
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-offWhite truncate">${dest.title}</p>
+                <p class="text-[11px] text-lightBrown truncate mt-0.5">${dest.sub}</p>
+              </div>
+            </div>
+            <span class="text-lightBrown text-sm">›</span>
+          </button>
+        `).join('')}
+      </div>
+
+      <!-- Seção "Para você >" -->
+      <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-extrabold text-offWhite flex items-center gap-1.5">
+          <h2 class="text-base font-extrabold text-offWhite flex items-center gap-1.5">
             <span>Para você</span>
             <span class="w-5 h-5 rounded-full bg-darkBrown border border-coffeeBean text-xs flex items-center justify-center text-lightBrown">›</span>
           </h2>
@@ -319,7 +251,7 @@ function renderUberDriverHome() {
             { icon: '⏱️', label: 'Meu Tempo', action: "switchDriverBottomTab('ATIVIDADE')" }
           ].map(item => `
             <button onclick="${item.action}" class="flex flex-col items-center gap-1.5 group">
-              <div class="relative w-15 h-15 py-3.5 w-full rounded-2xl bg-darkBrown group-hover:bg-coffeeBean border border-coffeeBean/80 flex items-center justify-center text-xl transition-all shadow">
+              <div class="relative w-16 h-16 rounded-2xl bg-darkBrown group-hover:bg-coffeeBean border border-coffeeBean/80 flex items-center justify-center text-2xl transition-all shadow">
                 <span>${item.icon}</span>
                 ${item.tag ? `<span class="absolute -top-2 px-2 py-0.2 rounded-full bg-vibrantOrange text-white text-[9px] font-extrabold">${item.tag}</span>` : ''}
               </div>
@@ -329,76 +261,50 @@ function renderUberDriverHome() {
         </div>
       </div>
 
-      <!-- 5. LOCALIZAÇÕES PREFERIDAS E DESTINOS SALVOS (REPOSICIONADAS ABAIXO) -->
-      <div class="space-y-2 pt-1">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-extrabold text-offWhite">Localizações preferidas</h3>
-          <span class="text-[11px] text-lightBrown">Montes Claros - MG</span>
-        </div>
+      <!-- Seção "Mais formas de usar o CapiVaga" -->
+      <div class="space-y-2.5">
+        <h3 class="text-base font-extrabold text-offWhite">Mais formas de usar o CapiVaga</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div onclick="openUberMapSheet('Rua Doutor Santos, 245', 'Centro, Montes Claros - MG', 'est_01')"
+            class="cursor-pointer rounded-2xl bg-darkBrown border border-coffeeBean/70 overflow-hidden hover:border-vibrantOrange transition-all">
+            <div class="h-24 bg-gradient-to-br from-chocolate to-vibrantOrange p-3 flex items-end justify-between">
+              ${getCapiVagaLogoSVG('w-10 h-12')}
+              <span class="px-2 py-0.5 rounded-lg bg-midnightEspresso/70 text-vanillaCustard text-[9px] font-bold">Centro MOC</span>
+            </div>
+            <div class="p-3">
+              <p class="text-xs font-extrabold text-offWhite">Garanta sua vaga</p>
+              <p class="text-[10px] text-lightBrown mt-0.5">Reserve antes de sair e evite voltas</p>
+            </div>
+          </div>
 
-        <div class="bg-darkBrown/80 rounded-2xl border border-coffeeBean/60 divide-y divide-coffeeBean/50 overflow-hidden">
-          ${[
-            {
-              icon: '★',
-              title: 'HU — Hospital Universitário Clemente de Faria',
-              sub: 'Av. Cula Mangabeira, Montes Claros - MG',
-              estId: 'est_02'
-            },
-            {
-              icon: '★',
-              title: 'Rua Doutor Sinval Nogueira, 165',
-              sub: 'Montes Claros - MG, 39400-159',
-              estId: 'est_01'
-            },
-            {
-              icon: '★',
-              title: 'Centro — Praça Dr. Carlos / Rua Dr. Santos',
-              sub: 'CapiPark Centro • R$ 8,00/h',
-              estId: 'est_01'
-            },
-            {
-              icon: '🕒',
-              title: 'Unimontes — Campus Darcy Ribeiro (CCET)',
-              sub: 'Av. Prof. Rui Braga, Vila Mauriceia, Montes Claros - MG',
-              estId: 'est_04'
-            }
-          ].map(dest => `
-            <button onclick="openUberMapSheet('${dest.title}', '${dest.sub}', '${dest.estId}')"
-              class="w-full p-3.5 hover:bg-coffeeBean/40 flex items-center justify-between gap-3 text-left transition-colors">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-coffeeBean flex items-center justify-center text-xs text-goldenOrange shrink-0">
-                  ${dest.icon}
-                </div>
-                <div class="min-w-0">
-                  <p class="text-xs font-extrabold text-offWhite truncate">${dest.title}</p>
-                  <p class="text-[11px] text-lightBrown truncate mt-0.5">${dest.sub}</p>
-                </div>
-              </div>
-              <span class="text-lightBrown text-sm">›</span>
-            </button>
-          `).join('')}
+          <div onclick="switchDriverBottomTab('ATIVIDADE')"
+            class="cursor-pointer rounded-2xl bg-darkBrown border border-coffeeBean/70 overflow-hidden hover:border-vibrantOrange transition-all">
+            <div class="h-24 bg-gradient-to-br from-coffeeBean to-caramel p-3 flex items-end justify-between">
+              <span class="text-3xl">⏳</span>
+              <span class="px-2 py-0.5 rounded-lg bg-midnightEspresso/70 text-vanillaCustard text-[9px] font-bold">RN-006</span>
+            </div>
+            <div class="p-3">
+              <p class="text-xs font-extrabold text-offWhite">Tolerância de 5 min</p>
+              <p class="text-[10px] text-lightBrown mt-0.5">Saída tranquila sem cobrança extra</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   `;
 }
 
-/* --------------------------------------------------------------------------
-   SUBTELA UBER 2: MAPA + BOTTOM SHEET "ESCOLHER UMA VAGA"
-   -------------------------------------------------------------------------- */
-function renderUberDriverMapBottomSheet() {
-  const selectedEst = state.estacionamentos.find(e => e.id === state.selectedParkingId) || state.estacionamentos[0];
+function renderDriverMapBottomSheet() {
+  const selectedEst = state.estacionamentos.find(e => e.id === selectedParkingId) || state.estacionamentos[0];
   const freeSpotsOfSelected = selectedEst.vagas.filter(v => v.status === 'LIVRE');
-  const activeSpot = freeSpotsOfSelected.find(v => v.id === state.selectedSpotId) || freeSpotsOfSelected[0] || null;
-  if (activeSpot && state.selectedSpotId !== activeSpot.id) {
-    state.selectedSpotId = activeSpot.id;
-  }
-  const totalSelectedPrice = (selectedEst.tarifaHora * state.durationHours).toFixed(2).replace('.', ',');
+  const activeSpot = freeSpotsOfSelected.find(v => v.id === selectedSpotId) || freeSpotsOfSelected[0] || null;
+  if (activeSpot && selectedSpotId !== activeSpot.id) selectedSpotId = activeSpot.id;
+  const totalSelectedPrice = (selectedEst.tarifaHora * durationHours).toFixed(2).replace('.', ',');
 
   return `
     <div class="flex-1 flex flex-col animate-fade-up">
-      <!-- METADE SUPERIOR: MAPA DARK COM ROTA E PINS -->
-      <div class="relative h-64 sm:h-72 uber-dark-map border-b border-coffeeBean overflow-hidden shrink-0">
+      <!-- Mapa Dark com Rota e Pins -->
+      <div class="relative h-64 uber-dark-map border-b border-coffeeBean overflow-hidden shrink-0">
         <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 400 260" preserveAspectRatio="none">
           <path d="M0 70 L400 130" stroke="#483C32" stroke-width="6" opacity="0.5"/>
           <path d="M110 0 L160 260" stroke="#483C32" stroke-width="6" opacity="0.5"/>
@@ -421,9 +327,9 @@ function renderUberDriverMapBottomSheet() {
             class="cursor-pointer flex-1 bg-midnightEspresso/95 border border-coffeeBean rounded-2xl px-3.5 py-2 shadow-lg">
             <div class="flex items-center gap-1.5 text-[10px] text-lightBrown">
               <span class="w-2 h-2 rounded-full bg-vibrantOrange"></span>
-              <span class="truncate">${state.currentGpsAddress} • ${state.durationHours}h (${state.startTime})</span>
+              <span class="truncate">Localização atual • ${durationHours}h (${startTime})</span>
             </div>
-            <p class="text-xs font-extrabold text-offWhite truncate mt-0.5">${state.destinationName}</p>
+            <p class="text-xs font-extrabold text-offWhite truncate mt-0.5">${destinationName}</p>
           </div>
         </div>
 
@@ -444,19 +350,17 @@ function renderUberDriverMapBottomSheet() {
         }).join('')}
       </div>
 
-      <!-- METADE INFERIOR: BOTTOM SHEET "ESCOLHER UMA VAGA" -->
+      <!-- Bottom Sheet "Escolher uma vaga" -->
       <div class="flex-1 bg-midnightEspresso -mt-3 rounded-t-3xl border-t border-coffeeBean z-20 flex flex-col justify-between">
         <div class="p-4 space-y-3">
           <div class="w-10 h-1 rounded-full bg-coffeeBean mx-auto"></div>
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-extrabold text-offWhite text-center flex-1">Escolher uma vaga</h2>
-          </div>
+          <h2 class="text-base font-extrabold text-offWhite text-center">Escolher uma vaga</h2>
 
           <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
             ${state.estacionamentos.map(est => {
               const isSelected = est.id === selectedEst.id;
               const freeList = est.vagas.filter(v => v.status === 'LIVRE');
-              const totalCost = (est.tarifaHora * state.durationHours).toFixed(2).replace('.', ',');
+              const totalCost = (est.tarifaHora * durationHours).toFixed(2).replace('.', ',');
 
               return `
                 <button type="button" onclick="selectUberParking('${est.id}')"
@@ -466,9 +370,7 @@ function renderUberDriverMapBottomSheet() {
                       : 'bg-transparent hover:bg-darkBrown/60 border-2 border-transparent'
                   }">
                   <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-12 h-11 rounded-xl bg-coffeeBean/60 flex items-center justify-center text-2xl shrink-0">
-                      🚘
-                    </div>
+                    <div class="w-12 h-11 rounded-xl bg-coffeeBean/60 flex items-center justify-center text-2xl shrink-0">🚘</div>
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5">
                         <span class="text-sm font-extrabold text-offWhite truncate">${est.nome}</span>
@@ -489,7 +391,7 @@ function renderUberDriverMapBottomSheet() {
 
                   <div class="text-right shrink-0">
                     <span class="text-sm font-extrabold text-offWhite">R$ ${totalCost}</span>
-                    <span class="block text-[10px] text-lightBrown">${state.durationHours}h total</span>
+                    <span class="block text-[10px] text-lightBrown">${durationHours}h total</span>
                   </div>
                 </button>
               `;
@@ -529,10 +431,10 @@ function renderUberDriverMapBottomSheet() {
             class="w-full py-1.5 px-2 rounded-xl hover:bg-darkBrown flex items-center justify-between text-xs transition-all">
             <div class="flex items-center gap-2.5">
               <span class="px-2 py-0.5 rounded bg-vibrantOrange text-white font-black text-[10px]">
-                ${state.paymentMethod === 'PIX' ? 'PIX' : 'VISA'}
+                ${paymentMethod === 'PIX' ? 'PIX' : 'VISA'}
               </span>
               <span class="font-bold text-offWhite">
-                ${state.paymentMethod === 'PIX' ? 'Pix Instantâneo (Aprovação Imediata)' : 'Visa Crédito •••• 4158'}
+                ${paymentMethod === 'PIX' ? 'Pix Instantâneo (Aprovação Imediata)' : 'Visa Crédito •••• 4158'}
               </span>
             </div>
             <span class="text-lightBrown font-bold">›</span>
@@ -555,10 +457,7 @@ function renderUberDriverMapBottomSheet() {
   `;
 }
 
-/* --------------------------------------------------------------------------
-   SUBTELA UBER 3: ATIVIDADE / TEMPORIZADOR E HISTÓRICO
-   -------------------------------------------------------------------------- */
-function renderUberDriverActivity() {
+function renderDriverActivity() {
   const res = state.activeReservation;
   return `
     <div class="p-4 space-y-5 animate-fade-up">
@@ -656,10 +555,7 @@ function renderUberDriverActivity() {
   `;
 }
 
-/* --------------------------------------------------------------------------
-   SUBTELA UBER 4: CONTA DO MOTORISTA
-   -------------------------------------------------------------------------- */
-function renderUberDriverAccount() {
+function renderDriverAccount() {
   const u = state.motoristaUser;
   return `
     <div class="p-4 space-y-5 animate-fade-up">
@@ -705,181 +601,62 @@ function renderUberDriverAccount() {
   `;
 }
 
-/* ==========================================================================
-   INTERAÇÕES E REGRAS DE NEGÓCIO DO MOTORISTA
-   ========================================================================== */
 function setDriverTopTab(tab) {
-  state.driverTopTab = tab;
-  saveState();
-  renderCurrentView();
+  driverTopTab = tab;
+  renderMotoristaPage();
 }
 
 function switchDriverBottomTab(tab) {
-  state.driverBottomTab = tab;
-  if (tab === 'INICIO') state.driverScreen = 'HOME';
-  else if (tab === 'VAGAS') state.driverScreen = 'MAP_SHEET';
-  saveState();
-  renderCurrentView();
+  driverBottomTab = tab;
+  if (tab === 'INICIO') driverScreen = 'HOME';
+  else if (tab === 'VAGAS') driverScreen = 'MAP_SHEET';
+  renderMotoristaPage();
 }
 
 function openUberMapSheet(destName, destSub, estId = 'est_01') {
-  state.destinationName = destName;
-  state.destinationSub = destSub;
-  state.selectedParkingId = estId;
-  state.driverScreen = 'MAP_SHEET';
-  state.driverBottomTab = 'VAGAS';
-  saveState();
-  renderCurrentView();
+  destinationName = destName;
+  destinationSub = destSub;
+  selectedParkingId = estId;
+  driverScreen = 'MAP_SHEET';
+  driverBottomTab = 'VAGAS';
+  renderMotoristaPage();
 }
 
 function quickFilterAndMap(tipo) {
   const matchEst = state.estacionamentos.find(e => e.vagas.some(v => v.tipo === tipo && v.status === 'LIVRE'));
   if (matchEst) {
-    state.selectedParkingId = matchEst.id;
+    selectedParkingId = matchEst.id;
     const spot = matchEst.vagas.find(v => v.tipo === tipo && v.status === 'LIVRE');
-    if (spot) state.selectedSpotId = spot.id;
+    if (spot) selectedSpotId = spot.id;
   }
-  state.driverScreen = 'MAP_SHEET';
-  state.driverBottomTab = 'VAGAS';
-  saveState();
-  renderCurrentView();
+  driverScreen = 'MAP_SHEET';
+  driverBottomTab = 'VAGAS';
+  renderMotoristaPage();
   showToast(`Filtrando vagas do tipo ${formatSpotType(tipo)}`, 'info');
 }
 
 function backToUberHome() {
-  state.driverScreen = 'HOME';
-  state.driverBottomTab = 'INICIO';
-  saveState();
-  renderCurrentView();
+  driverScreen = 'HOME';
+  driverBottomTab = 'INICIO';
+  renderMotoristaPage();
 }
 
 function selectUberParking(estId) {
-  state.selectedParkingId = estId;
+  selectedParkingId = estId;
   const est = state.estacionamentos.find(e => e.id === estId);
   const firstFree = est?.vagas.find(v => v.status === 'LIVRE');
-  state.selectedSpotId = firstFree ? firstFree.id : null;
-  saveState();
-  renderCurrentView();
+  selectedSpotId = firstFree ? firstFree.id : null;
+  renderMotoristaPage();
 }
 
 function selectUberSpecificSpot(vagaId) {
-  state.selectedSpotId = vagaId;
-  saveState();
-  renderCurrentView();
+  selectedSpotId = vagaId;
+  renderMotoristaPage();
 }
 
 function toggleUberPaymentMethod() {
-  state.paymentMethod = state.paymentMethod === 'PIX' ? 'CARTAO' : 'PIX';
-  saveState();
-  renderCurrentView();
-}
-
-function openChangeCurrentLocationModal() {
-  const locations = [
-    { address: 'Av. Coronel Prates, 340', district: 'Centro, Montes Claros - MG', gps: 'GPS Ativo • Precisão 8m' },
-    { address: 'Av. Prof. Rui Braga, s/n (Unimontes)', district: 'Vila Mauriceia, Montes Claros - MG', gps: 'GPS Ativo • Precisão 6m' },
-    { address: 'Av. Cula Mangabeira, 562 (Hospital HU)', district: 'Santo Expedito, Montes Claros - MG', gps: 'GPS Ativo • Precisão 10m' },
-    { address: 'Av. Donato Quintino, 90 (Shopping)', district: 'Cidade Nova, Montes Claros - MG', gps: 'GPS Ativo • Precisão 5m' }
-  ];
-
-  const card = document.getElementById('actionModalCard');
-  card.innerHTML = `
-    <div class="bg-midnightEspresso text-offWhite border border-coffeeBean p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-extrabold">Alterar / Simular Localização Atual</h3>
-          <p class="text-[11px] text-lightBrown">Selecione um ponto de GPS em Montes Claros - MG</p>
-        </div>
-        <button onclick="closeActionModal()" class="w-8 h-8 rounded-full bg-coffeeBean text-xs font-bold">✕</button>
-      </div>
-      <div class="space-y-2">
-        ${locations.map((loc, idx) => `
-          <button type="button" onclick="setSimulatedCurrentLocation(${idx})"
-            class="w-full p-3 rounded-2xl bg-darkBrown hover:bg-coffeeBean border border-coffeeBean text-left flex items-center justify-between gap-2 transition-all">
-            <div>
-              <p class="text-xs font-extrabold text-offWhite">📍 ${loc.address}</p>
-              <p class="text-[11px] text-lightBrown">${loc.district}</p>
-            </div>
-            <span class="text-xs text-vibrantOrange font-bold">Usar</span>
-          </button>
-        `).join('')}
-      </div>
-    </div>
-  `;
-  document.getElementById('actionModal').classList.remove('hidden');
-}
-
-function setSimulatedCurrentLocation(idx) {
-  const locations = [
-    { address: 'Av. Coronel Prates, 340', district: 'Centro, Montes Claros - MG', gps: 'GPS Ativo • Precisão 8m' },
-    { address: 'Av. Prof. Rui Braga, s/n (Unimontes)', district: 'Vila Mauriceia, Montes Claros - MG', gps: 'GPS Ativo • Precisão 6m' },
-    { address: 'Av. Cula Mangabeira, 562 (Hospital HU)', district: 'Santo Expedito, Montes Claros - MG', gps: 'GPS Ativo • Precisão 10m' },
-    { address: 'Av. Donato Quintino, 90 (Shopping)', district: 'Cidade Nova, Montes Claros - MG', gps: 'GPS Ativo • Precisão 5m' }
-  ];
-  const chosen = locations[idx];
-  if (!chosen) return;
-  state.currentGpsAddress = chosen.address;
-  state.currentGpsDistrict = chosen.district;
-  state.currentGpsCoords = chosen.gps;
-  saveState();
-  closeActionModal();
-  renderCurrentView();
-  showToast(`Localização atualizada para ${chosen.address}`, 'info');
-}
-
-function subtract10MinutesFromTimer() {
-  const res = state.activeReservation;
-  if (!res) return;
-
-  if (!res.inTolerance) {
-    if (res.remainingSeconds > 600) {
-      res.remainingSeconds = Math.max(1, res.remainingSeconds - 600);
-      if (res.remainingSeconds <= 600 && !res.sent10MinPush) {
-        res.sent10MinPush = true;
-        addPushNotification(
-          '⏰ Faltam menos de 10 minutos para encerrar sua vaga!',
-          `Sua reserva na vaga ${res.vagaCodigo} (${res.estacionamentoNome}) entrou nos 10 minutos finais (RF-009).`
-        );
-      }
-      showToast('Simulação: -10 minutos descontados do timer!', 'info');
-    } else {
-      res.remainingSeconds = 1;
-      showToast('Simulação: encerrando tempo contratado para iniciar tolerância de 5 min (RN-006)...', 'warning');
-    }
-  } else if (res.toleranceSeconds > 0) {
-    res.toleranceSeconds = Math.max(0, res.toleranceSeconds - 150);
-    showToast('Simulação: avançando contagem da tolerância gratuita (RN-006).', 'warning');
-  }
-  saveState();
-  renderCurrentView();
-}
-
-function openCancelOrFinishChoiceModal() {
-  const res = state.activeReservation;
-  if (!res) return;
-  const card = document.getElementById('actionModalCard');
-  card.innerHTML = `
-    <div class="bg-midnightEspresso text-offWhite border border-coffeeBean p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold">Gerenciar Reserva • Vaga ${res.vagaCodigo}</h3>
-        <button onclick="closeActionModal()" class="w-8 h-8 rounded-full bg-coffeeBean text-xs font-bold">✕</button>
-      </div>
-      <p class="text-xs text-lightBrown">
-        Escolha se deseja <strong>liberar a vaga</strong> (concluir estadia normalmente) ou <strong>cancelar antecipadamente</strong> aplicando a política de reembolso <strong>RN-005</strong>.
-      </p>
-      <div class="space-y-2">
-        <button onclick="closeActionModal(); completeDriverStay();"
-          class="w-full py-3 rounded-2xl bg-offWhite hover:bg-white text-midnightEspresso font-extrabold text-xs">
-          ✅ Liberar Vaga e Concluir Estadia
-        </button>
-        <button onclick="openCancelModalRN005()"
-          class="w-full py-3 rounded-2xl bg-terracotta/25 hover:bg-terracotta/40 text-red-200 border border-terracotta/50 font-extrabold text-xs">
-          ⚠️ Cancelar Reserva (Verificar Reembolso RN-005)
-        </button>
-      </div>
-    </div>
-  `;
-  document.getElementById('actionModal').classList.remove('hidden');
+  paymentMethod = paymentMethod === 'PIX' ? 'CARTAO' : 'PIX';
+  renderMotoristaPage();
 }
 
 function openDurationPickerModal() {
@@ -893,7 +670,7 @@ function openDurationPickerModal() {
       <div class="space-y-3 text-xs">
         <div>
           <label class="block text-lightBrown font-bold mb-1">Horário de Chegada</label>
-          <input id="modalStartTime" type="time" value="${state.startTime}"
+          <input id="modalStartTime" type="time" value="${startTime}"
             class="w-full px-3.5 py-2.5 rounded-xl bg-midnightEspresso border border-coffeeBean text-offWhite font-bold" />
         </div>
         <div>
@@ -901,7 +678,7 @@ function openDurationPickerModal() {
           <div class="grid grid-cols-4 gap-2">
             ${[1, 2, 3, 4].map(h => `
               <button type="button" onclick="applyDurationAndTime(${h})"
-                class="py-2.5 rounded-xl font-extrabold border ${state.durationHours === h ? 'bg-vibrantOrange text-white border-vibrantOrange' : 'bg-midnightEspresso text-offWhite border-coffeeBean'}">
+                class="py-2.5 rounded-xl font-extrabold border ${durationHours === h ? 'bg-vibrantOrange text-white border-vibrantOrange' : 'bg-midnightEspresso text-offWhite border-coffeeBean'}">
                 ${h}h
               </button>
             `).join('')}
@@ -914,26 +691,25 @@ function openDurationPickerModal() {
 }
 
 function applyDurationAndTime(hours) {
-  const timeVal = document.getElementById('modalStartTime')?.value || state.startTime;
-  state.durationHours = hours;
-  state.startTime = timeVal;
-  saveState();
+  const timeVal = document.getElementById('modalStartTime')?.value || startTime;
+  durationHours = hours;
+  startTime = timeVal;
   closeActionModal();
-  renderCurrentView();
+  renderMotoristaPage();
   showToast(`Duração atualizada para ${hours}h às ${timeVal}`, 'info');
 }
 
 function initiateUberReservationCheckout() {
   if (state.activeReservation) {
-    showToast('Você já possui uma reserva ativa! Encerre-a antes de fazer outra.', 'warning');
+    showToast('Você já possui uma reserva ativa! Encerre-a em Atividade antes de fazer outra.', 'warning');
     return;
   }
 
-  const est = state.estacionamentos.find(e => e.id === state.selectedParkingId);
-  const vaga = est?.vagas.find(v => v.id === state.selectedSpotId);
+  const est = state.estacionamentos.find(e => e.id === selectedParkingId);
+  const vaga = est?.vagas.find(v => v.id === selectedSpotId);
   if (!est || !vaga || vaga.status !== 'LIVRE') return;
 
-  const valorTotal = Number((est.tarifaHora * state.durationHours).toFixed(2));
+  const valorTotal = Number((est.tarifaHora * durationHours).toFixed(2));
 
   state.checkoutHold = {
     estId: est.id,
@@ -941,12 +717,11 @@ function initiateUberReservationCheckout() {
     vagaId: vaga.id,
     vagaCodigo: vaga.codigo,
     placa: state.motoristaUser.placa,
-    inicio: state.startTime,
-    duracaoHoras: state.durationHours,
+    inicio: startTime,
+    duracaoHoras: durationHours,
     valorTotal,
     secondsLeft: 300
   };
-  saveState();
 
   const card = document.getElementById('actionModalCard');
   card.innerHTML = `
@@ -966,12 +741,12 @@ function initiateUberReservationCheckout() {
         <div class="bg-darkBrown p-3.5 rounded-2xl border border-coffeeBean flex items-center justify-between">
           <div>
             <p class="text-xs font-extrabold text-offWhite">${est.nome} • Vaga ${vaga.codigo}</p>
-            <p class="text-[11px] text-lightBrown">Placa ${state.motoristaUser.placa} • ${state.durationHours}h (${state.startTime})</p>
+            <p class="text-[11px] text-lightBrown">Placa ${state.motoristaUser.placa} • ${durationHours}h (${startTime})</p>
           </div>
           <span class="text-lg font-black text-goldenOrange">R$ ${valorTotal.toFixed(2).replace('.', ',')}</span>
         </div>
 
-        ${state.paymentMethod === 'PIX' ? `
+        ${paymentMethod === 'PIX' ? `
           <div class="bg-vanillaCustard text-midnightEspresso p-4 rounded-2xl text-center space-y-2">
             <svg class="w-24 h-24 mx-auto" viewBox="0 0 100 100" fill="none">
               <rect width="100" height="100" rx="10" fill="#EFECE6"/>
@@ -1056,10 +831,8 @@ function approveWebhookPayment() {
     `Vaga ${vaga.codigo} garantida em ${est.nome} para a placa ${hold.placa}.`
   );
 
-  state.driverBottomTab = 'INICIO';
-  state.driverScreen = 'HOME';
-  saveState();
-  renderCurrentView();
+  driverBottomTab = 'ATIVIDADE';
+  renderMotoristaPage();
   showToast(`Reserva ${codigoComprovante} confirmada!`, 'success');
 }
 
@@ -1076,13 +849,12 @@ function expireCheckoutHold() {
   if (!state.checkoutHold) return;
   const vCod = state.checkoutHold.vagaCodigo;
   state.checkoutHold = null;
-  saveState();
   closeActionModal();
   addPushNotification(
     '⏳ Bloqueio de 5 minutos expirado (EX03)',
     `O tempo para pagamento da vaga ${vCod} expirou e ela voltou a ficar livre.`
   );
-  renderCurrentView();
+  renderMotoristaPage();
   showToast(`Tempo expirado (EX03). Vaga ${vCod} liberada novamente.`, 'warning');
 }
 
@@ -1090,7 +862,6 @@ function simulate10MinPush() {
   if (!state.activeReservation) return;
   state.activeReservation.inTolerance = false;
   state.activeReservation.remainingSeconds = 601;
-  saveState();
   showToast('Relógio avançado para 10 minutos restantes...', 'info');
 }
 
@@ -1098,7 +869,6 @@ function simulateTolerance5Min() {
   if (!state.activeReservation) return;
   state.activeReservation.inTolerance = false;
   state.activeReservation.remainingSeconds = 1;
-  saveState();
   showToast('Simulando encerramento do tempo contratado...', 'info');
 }
 
@@ -1171,7 +941,7 @@ function confirmCancelDriverReservation(refund) {
     '🧾 Reserva Cancelada • Estorno Solicitado',
     `A vaga ${res.vagaCodigo} foi liberada. Estorno de R$ ${refund.toFixed(2).replace('.', ',')} processado.`
   );
-  renderCurrentView();
+  renderMotoristaPage();
   showToast('Reserva cancelada e vaga liberada no mapa.', 'info');
 }
 
@@ -1204,7 +974,7 @@ function completeDriverStay() {
     '✅ Estadia Concluída no CapiVaga',
     `Vaga ${res.vagaCodigo} liberada em ${res.estacionamentoNome}. Obrigado por utilizar o CapiVaga!`
   );
-  renderCurrentView();
+  renderMotoristaPage();
   showToast('Estadia encerrada e vaga liberada!', 'success');
 }
 
@@ -1226,10 +996,11 @@ function openLgpdDeletionModal() {
   document.getElementById('actionModal').classList.remove('hidden');
 }
 
+function closeInboxModal() {
+  document.getElementById('inboxModal').classList.add('hidden');
+  renderMotoristaPage();
+}
+
 window.addEventListener('DOMContentLoaded', () => {
-  const frameBtn = document.getElementById('btnToggleFrame');
-  if (frameBtn) {
-    frameBtn.textContent = state.useMobileFrame ? '📱 Moldura App Mobile' : '🖥️ Tela Cheia Web';
-  }
-  renderCurrentView();
+  renderMotoristaPage();
 });
